@@ -1,6 +1,13 @@
 # Flood channel text doubler
 
-Current release: **v1.18.0-doubler.7**, based on MeshCore v1.18.0.
+Current release: **v1.19.0-doubler.1**, based on MeshCore v1.19.0.
+
+Upstream integration: `meshcore-dev/MeshCore` main at `0ec90837` (includes the
+1.19.0 release and subsequent upstream documentation updates). The companion
+preference-save override retains context invalidation alongside upstream
+listener changes. All four targets inherit upstream board, UI and RadioLib
+7.8.1 updates. The separate schema-1 `/doubler.json` format is unchanged; existing
+`multi.flood` settings remain valid, and missing settings still default to 0.
 
 This opt-in repeater and companion firmware adds one best-effort second transmission to
 selected flood packets. Repeating is off by default. Mode 1 covers Public, hashtag and private channel
@@ -148,14 +155,14 @@ python3 variants/doubler/build.py
 Pass `--pio /path/to/pio` if needed. Outputs are:
 
 ```text
-.pio/build/Xiao_nrf52_repeater_doubler/Xiao_nrf52_repeater_doubler.1.18.0-doubler.7.uf2
-.pio/build/RAK_4631_repeater_doubler/RAK_4631_repeater_doubler.1.18.0-doubler.7.uf2
-.pio/build/Xiao_nrf52_repeater_doubler/Xiao_nrf52_repeater_doubler.1.18.0-doubler.7.ota.zip
-.pio/build/RAK_4631_repeater_doubler/RAK_4631_repeater_doubler.1.18.0-doubler.7.ota.zip
-.pio/build/Xiao_nrf52_companion_radio_usb_doubler/Xiao_nrf52_companion_radio_usb_doubler.1.18.0-doubler.7.uf2
-.pio/build/Xiao_nrf52_companion_radio_usb_doubler/Xiao_nrf52_companion_radio_usb_doubler.1.18.0-doubler.7.ota.zip
-.pio/build/Xiao_nrf52_companion_radio_ble_doubler/Xiao_nrf52_companion_radio_ble_doubler.1.18.0-doubler.7.uf2
-.pio/build/Xiao_nrf52_companion_radio_ble_doubler/Xiao_nrf52_companion_radio_ble_doubler.1.18.0-doubler.7.ota.zip
+.pio/build/Xiao_nrf52_repeater_doubler/Xiao_nrf52_repeater_doubler.1.19.0-doubler.1.uf2
+.pio/build/RAK_4631_repeater_doubler/RAK_4631_repeater_doubler.1.19.0-doubler.1.uf2
+.pio/build/Xiao_nrf52_repeater_doubler/Xiao_nrf52_repeater_doubler.1.19.0-doubler.1.ota.zip
+.pio/build/RAK_4631_repeater_doubler/RAK_4631_repeater_doubler.1.19.0-doubler.1.ota.zip
+.pio/build/Xiao_nrf52_companion_radio_usb_doubler/Xiao_nrf52_companion_radio_usb_doubler.1.19.0-doubler.1.uf2
+.pio/build/Xiao_nrf52_companion_radio_usb_doubler/Xiao_nrf52_companion_radio_usb_doubler.1.19.0-doubler.1.ota.zip
+.pio/build/Xiao_nrf52_companion_radio_ble_doubler/Xiao_nrf52_companion_radio_ble_doubler.1.19.0-doubler.1.uf2
+.pio/build/Xiao_nrf52_companion_radio_ble_doubler/Xiao_nrf52_companion_radio_ble_doubler.1.19.0-doubler.1.ota.zip
 .pio/build/doubler-manifest.json
 ```
 
@@ -338,8 +345,8 @@ permissions, physical sleep and OTA transfers still require device validation.
 
 ## Hardware and field acceptance
 
-Run the following for **each** modified board against an unmodified 1.18
-repeater, and against the hill's actual version if different. Use packet logging
+Run the following for **each** modified board against an unmodified 1.19
+repeater (also retain a 1.18 interoperability check), and against the hill's actual version if different. Use packet logging
 or a separate receiver to capture packets and timing. The UF2 builds alone do
 not establish these results.
 
