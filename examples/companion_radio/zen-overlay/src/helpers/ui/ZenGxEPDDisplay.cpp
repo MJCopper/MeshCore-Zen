@@ -251,7 +251,9 @@ void ZenGxEPDDisplay::endFrame() {
     // panel regardless of how many pixels it actually drives. Clearing ghosts
     // is a separate job and stays with the periodic full refresh above.
     if (partial) display.writeInverseForRedrive();
+    if(_busy_hook)display.epd2.setBusyCallback(busyCallback,this);
     display.display(partial);
+    display.epd2.setBusyCallback(nullptr);
     last_display_crc_value = crc;
   }
 }

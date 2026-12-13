@@ -31,6 +31,12 @@ EnvironmentSensorManager sensors = EnvironmentSensorManager();
   #endif
 #endif
 
+// Recovery restores only the radio. Reprobing the RTC here could alter the
+// wall clock and request sequencing during an ordinary charging transition.
+bool radio_reinitialize() {
+  return radio.std_init(&SPI);
+}
+
 bool radio_init() {
   rtc_clock.begin(Wire);
 

@@ -13,6 +13,8 @@
 #include "zen/NodeListModel.h"
 #include "zen/MultiFlood.h"
 #include "zen/MultiFloodContext.h"
+#include "zen/RadioPowerRecovery.h"
+#include "zen/GpsCommandAdapter.h"
 #include "zen/MultiFloodSetting.h"
 #include "zen/TimezonePolicy.h"
 #include "zen/ConfigMaintenance.h"
@@ -33,13 +35,13 @@ class UITask;
 #define FIRMWARE_VER_CODE 14
 
 #ifndef FIRMWARE_BUILD_DATE
-#define FIRMWARE_BUILD_DATE "15 Oct 2026"
+#define FIRMWARE_BUILD_DATE __DATE__
 #endif
 
 // Zen release version. The underlying MeshCore protocol/base version is
 // reported separately through the MESHCORE_VERSION build flag.
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "v2.2.66"
+#define FIRMWARE_VERSION "v2.2.68"
 #endif
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
@@ -166,7 +168,7 @@ public:
   void applyPowerState(bool low_power, bool emergency);
   bool isLowPowerMode() const { return _low_power_mode; }
   bool isEmergencyMode() const { return _emergency_mode; }
-  bool radioAvailable() const { return !_low_power_mode || _emergency_mode; }
+  bool radioAvailable() const { return (!_low_power_mode || _emergency_mode) && _radio_power.ready(); }
   int sendMessage(const ContactInfo& recipient, uint32_t timestamp, uint8_t attempt,
                   const char* text, uint32_t& expected_ack, uint32_t& est_timeout) {
     if(!radioAvailable() || !requestClockHealthy())return MSG_SEND_FAILED;
@@ -613,7 +615,8 @@ public:
                   ? zen::OperationOutcome::VERIFICATION_FAILED
                   : zen::OperationOutcome::TRANSPORT_FAILURE);
   }
-  bool savePrefs() {
+  void savePrefs() override { saveAllPrefs(); }
+  bool saveAllPrefs() {
     // MeshCore and Zen persist independently. Baseline values are serialized
     // only by the original DataStore/NodePrefs implementation; ZenStore can
     // neither inspect nor modify those files.
@@ -735,6 +738,7 @@ private:
     bool traceCancelQueued(mesh::Packet* packet) override;
   } _trace_adapter{this};
   zen::RepeaterTraceSession _repeater_trace{_trace_adapter};
+  zen::RadioPowerRecovery _radio_power;
   zen::MultiFlood _multi_flood;
   zen::MultiFloodContext _multi_flood_context;
   bool _multi_trace_tx=false;

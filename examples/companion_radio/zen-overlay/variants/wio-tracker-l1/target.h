@@ -36,4 +36,5 @@ extern EnvironmentSensorManager sensors;
 #endif
 
 bool radio_init();
+bool radio_reinitialize();
 mesh::LocalIdentity radio_new_identity();

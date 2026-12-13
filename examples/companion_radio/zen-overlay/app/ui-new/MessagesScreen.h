@@ -611,7 +611,7 @@ class MessagesScreen : public ZenUIScreen {
       return false;
     }
     if (!favourite && slot >= 0) _task->clearFavouriteSlot(slot);
-    if (!the_mesh.savePrefs()) {
+    if (!the_mesh.saveAllPrefs()) {
       if (prefs && slot >= 0)
         memcpy(prefs->favourite_contacts[slot], previous, sizeof(previous));
       the_mesh.setContactFavourite(contact.id.pub_key, !favourite);

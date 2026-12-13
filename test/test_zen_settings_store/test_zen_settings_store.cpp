@@ -330,4 +330,16 @@ TEST(ZenSettingsStore, HiddenMultiFloodCliStrictlyRejectsMalformedValuesAndDoesN
   EXPECT_EQ(0u,calls);
 }
 
+
+TEST(ZenSettingsStore, BaselineFingerprintIncludesEveryNew119Preference) {
+  NodePrefs prefs;
+  auto before=BaselinePrefsFingerprint::calculate(prefs);
+#define CHECK_CHANGE(field,value) do { auto old=prefs.field;prefs.field=value;EXPECT_NE(before,BaselinePrefsFingerprint::calculate(prefs))<<#field;prefs.field=old; } while(0)
+  CHECK_CHANGE(gps_period,900);CHECK_CHANGE(gps_first_fix,600);
+  CHECK_CHANGE(gps_fence,1500);CHECK_CHANGE(gps_guard,0);
+  CHECK_CHANGE(adc_multiplier,1.25f);CHECK_CHANGE(tz_offset,10.75f);
+#undef CHECK_CHANGE
+  strcpy(prefs.ble_name,"Custom BLE");EXPECT_NE(before,BaselinePrefsFingerprint::calculate(prefs));
+}
+
 int main(int argc,char** argv){::testing::InitGoogleTest(&argc,argv);return RUN_ALL_TESTS();}

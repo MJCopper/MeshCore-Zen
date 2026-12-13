@@ -1,62 +1,66 @@
 {
   "app/AbstractUITask.h": {
-    "baseline_sha256": "bfa3e0560b9276c54a629d50df3da455d5558644ea7a1d821d09df755ededd7e",
+    "baseline_sha256": "8ef262547ef940fdfec26c4933e86ae66c5b2f73d6af64bfced47f65efcb3c73",
     "overlay_sha256": "ea52c09c02158b84824bef774e8c77fa26e2e720abafd1865dd1539c003cf1fc",
-    "reason": "Zen UI lifecycle adapter over the baseline companion application."
+    "reason": "Zen UI lifecycle adapter over the baseline companion application.",
+    "baseline_path": "src/helpers/ui/AbstractUITask.h"
   },
   "app/MyMesh.cpp": {
-    "baseline_sha256": "4c9f283f596407dd85387ef6c9ecf6802f3c5a8c2891b7420325a97731d03be9",
-    "overlay_sha256": "8871500f8b471898c3024bd6e664812f24b5dedd09997ddf80028feba46572ea",
+    "baseline_sha256": "c910f2261b1615d747e20b63732da701a7659c1c32af81c4297c123d31d73f2e",
+    "overlay_sha256": "29f62ef3e5b7e540a0dadbe5f0d6104fc2216673fca0d9535b31b9c66bac9e4b",
     "reason": "Zen companion integration; baseline protocol, storage and radio ownership is parity-guarded."
   },
   "app/MyMesh.h": {
-    "baseline_sha256": "2401a22b5fb58397da5c80b96ec437739472b3085c1669a543624c1346383478",
-    "overlay_sha256": "12b1bf682dd69329c369d783f9a6665102b7ce7f4c673f0e9eedcfdb8fb12443",
+    "baseline_sha256": "b1882c5634d835f3d37b1a4934674ca9a9368e1331e4d461c56399101c8be5c9",
+    "overlay_sha256": "706c80e0e12d7d548c2b78bfe3e217d698add1487a914b3ad9f9213f3e267a7c",
     "reason": "Zen companion integration API over BaseChatMesh."
   },
   "app/main.cpp": {
-    "baseline_sha256": "389e32564945fe87cc1047fd709e7f91c89c9888102bf56d7d2d6aa29959ee9f",
-    "overlay_sha256": "44fb60a8f9ee7e8f1a1f0ae140bb02c16e03d56dc6a996b57d5a0c90fcc428de",
+    "baseline_sha256": "fc3c358dd7bf1a5dd0ce46470669a5448ef805322429f8a65505d36ea2ba24cb",
+    "overlay_sha256": "8b38950fb9691bf0a52a793a50015fe8e349ecd1b2e83dc6edc36f0a95cafe6d",
     "reason": "Zen boot composition using baseline MeshCore services."
   },
   "app/ui-new/UITask.cpp": {
-    "baseline_sha256": "fd9b629b335477fa10c957f0d34e7bc50eb645837a2d583b5d71e54483da7d8b",
-    "overlay_sha256": "244c0fb461f7f9e0180bb76e39b43d993644ac23b133b1938dee49135e69e2c1",
-    "reason": "Zen application UI orchestration."
+    "baseline_sha256": "095fa06bd5664fdc93d8549fe92075fbef8d7613693db9ee6a4ef5bb8a631ab0",
+    "overlay_sha256": "45e5f2b81ff57fd21a4da70479732cba365e7387d3e2bc3419afa4b34fbdf4a3",
+    "reason": "Zen application UI orchestration.",
+    "baseline_path": "src/helpers/ui/companion-new/UITask.cpp"
   },
   "app/ui-new/UITask.h": {
-    "baseline_sha256": "0625cd3e5529094249d2db1b3c3b2ff784e8cb7a71cf102bdce06137d5e47c6a",
+    "baseline_sha256": "0cc9cb9140f3a34f8f6860858c67a3e29d80d264e280aa22a4bc02a5bafebf6c",
     "overlay_sha256": "505cc65bdbeaa14fe608b93d0fda50ace6d3fbd8105f51b5b4bbed74b49ade16",
-    "reason": "Zen application UI orchestration API."
+    "reason": "Zen application UI orchestration API.",
+    "baseline_path": "src/helpers/ui/companion-new/UITask.h"
   },
   "app/ui-new/icons.h": {
-    "baseline_sha256": "14f58dbdb997faef8683645b4f1433713a052ded40537f977bbd7f573a8304fc",
+    "baseline_sha256": "e2567d15555a5e00c9cfa1833519c39723558201566e91c933080676307ac1eb",
     "overlay_sha256": "363e8438abb0b9ea96b5f754f06213283ab520ccac7a7aafc9cd952c58803a61",
-    "reason": "Zen status and navigation presentation."
+    "reason": "Zen status and navigation presentation.",
+    "baseline_path": "src/helpers/ui/companion-new/icons.h"
   },
   "src/helpers/sensors/EnvironmentSensorManager.cpp": {
-    "baseline_sha256": "4344c5366e3574ad0ac0145b93e6d72a97a21344ba2578f68703c50b663876fc",
-    "overlay_sha256": "8ea7feb264abdf9e4e894a7a921253bcf187aca0f95bbfca8cf1d1e069e3f91a",
+    "baseline_sha256": "301ac1158a154bb76beba4e0915039ec131a48378201d4cc3f6c422eb4c3b4c3",
+    "overlay_sha256": "faa9f99fddea7ff3fda904748412f89cf94e48dea2531d69cc792ef769be2eae",
     "reason": "Wio GPS scheduling implementation behind zen::GpsService."
   },
   "src/helpers/sensors/EnvironmentSensorManager.h": {
-    "baseline_sha256": "77f4836b0b98731972708a990f095850c97198f60e2e81bf4f1287bd2ba93f7d",
+    "baseline_sha256": "4536ea0cd1dbdd4cbe8979bb046f65c18aeb113f7f0a4b2c6a411f01d86841f1",
     "overlay_sha256": "ade23ebb92b3344ebc4c096898dec99d6c1da1d48995fb5718752c61fa912ed4",
     "reason": "Wio GPS service implementation alongside baseline SensorManager."
   },
   "src/helpers/sensors/MicroNMEALocationProvider.h": {
-    "baseline_sha256": "f34638e7b3f021edb65f40f65742d413ed19e5d90654d2673761e93270d2bae8",
-    "overlay_sha256": "bf695c08b3d09c036099db1df9698fb8b50f715d5543af8620e0473a9fb4e08c",
+    "baseline_sha256": "7a4a423393f8b468219199531abd6b3d1bf8128c0be79205f43a8deb3b7aee3b",
+    "overlay_sha256": "8922829a0eb36eafb8b7bd4ef506b36477d08f22f0082c09b27acabac7183383",
     "reason": "Adds stale-fix reset and optional Zen motion metrics without changing LocationProvider."
   },
   "variants/wio-tracker-l1/target.cpp": {
-    "baseline_sha256": "fe57105dd0db7533db6c4c53fca4705607edd0405951a6ed0d60d7de3d26da1f",
-    "overlay_sha256": "45e1961847d5389c2a213e6e253a4c4ef4f94b75daa89cc72d6f2310daef1b41",
+    "baseline_sha256": "aef315901f83ba3a4f7f5b80240f4f6bb24621c971aac9dc2c8cedf9e7f2b575",
+    "overlay_sha256": "0694a959452314e92654fedfeaddb26c907a1602feb093ab69ff65a11062ae20",
     "reason": "Zen display inputs and tracking RTC composition."
   },
   "variants/wio-tracker-l1/target.h": {
-    "baseline_sha256": "2963804c586359362b622d04a006c03f9de863146b44f1b333cc384c9e98f552",
-    "overlay_sha256": "dfbe8ae093f5f6d40a2c979dffad497168d128ceba4479ab0e329f49b2236aed",
+    "baseline_sha256": "2855fb3ad319b1a641793fe74f7ae68ba88eadadb1e856f88feb932e84056a6c",
+    "overlay_sha256": "5afb582b6567b32ecca38ee75048e666005118d6821b471fd97f4c89eb68a5e0",
     "reason": "Zen Wio target declarations."
   }
 }

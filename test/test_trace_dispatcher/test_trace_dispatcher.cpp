@@ -104,3 +104,51 @@ TEST(TraceDispatcher, ExhaustedSharedQueueBudgetCancelsBeforeDispatcherCanStartE
   clock.now+=8000;d.trace.tick();d.loop();EXPECT_FALSE(d.trace.active());
   EXPECT_EQ(radio.sends,0u);EXPECT_EQ(pool.getFreeCount(),4);
 }
+
+#include "../../examples/companion_radio/zen-overlay/app/zen/RadioPowerRecovery.h"
+struct ResumableRadio:Radio {
+  bool chip_ready=true,listening=false,incoming=false,fail_init=false;
+  unsigned initializations=0,reads=0;
+  bool std_init(int*) { ++initializations;chip_ready=!fail_init;return chip_ready; }
+  void begin() override { listening=false; }
+  void powerOff() { chip_ready=false;listening=false;complete=false; }
+  void setParams(float,float,uint8_t,uint8_t) {}
+  void setTxPower(int8_t) {}
+  bool setRxBoostedGainMode(bool) { return chip_ready; }
+  bool startSendRaw(const uint8_t* b,int len) override { return chip_ready && Radio::startSendRaw(b,len); }
+  bool isInRecvMode() const override { return listening; }
+  int recvRaw(uint8_t* bytes,int len) override {
+    if(!chip_ready)return 0;
+    listening=true;
+    if(!incoming || len<6)return 0;
+    incoming=false;++reads;bytes[0]=ROUTE_TYPE_DIRECT|(PAYLOAD_TYPE_ACK<<PH_TYPE_SHIFT);
+    bytes[1]=0;memset(bytes+2,0,4);return 6;
+  }
+};
+TEST(TraceDispatcher, ResumeRestoresTransmitReceiveAndPreservesPoolQueueAndStatistics) {
+  ResumableRadio radio;Clock clock;StaticPoolPacketManager pool(4);Dispatch d(radio,clock,pool);d.begin();
+  d.submit();clock.now=101;d.loop();radio.complete=true;clock.now=151;d.loop();
+  ASSERT_EQ(1u,d.completed);ASSERT_EQ(4,pool.getFreeCount());
+  auto queued=d.submit();auto budget=d.getRemainingTxBudget();
+  zen::RadioPowerRecovery power;
+  auto stop=[&](){radio.powerOff();};
+  auto start=[&](){return zen::RadioPowerRecovery::restore([&](){return radio.std_init(nullptr);},radio,true,[&](){radio.setParams(916.575f,62.5f,7,7);radio.setTxPower(22);});};
+  power.setEnabled(false,clock.now,stop,start);clock.now=5000;
+  ASSERT_FALSE(power.ready());EXPECT_TRUE(d.queued(queued));EXPECT_EQ(3,pool.getFreeCount());
+  ASSERT_TRUE(power.setEnabled(true,clock.now,stop,start));
+  EXPECT_EQ(1u,d.getNumSentDirect());EXPECT_EQ(budget,d.getRemainingTxBudget());
+  EXPECT_TRUE(d.queued(queued));d.loop();EXPECT_EQ(2u,radio.sends);
+  radio.complete=true;clock.now+=50;d.loop();EXPECT_EQ(4,pool.getFreeCount());
+  radio.incoming=true;++clock.now;d.loop();EXPECT_EQ(1u,radio.reads);EXPECT_TRUE(radio.listening);
+  EXPECT_EQ(2u,d.getNumSentDirect());EXPECT_EQ(1u,d.getNumRecvDirect());
+}
+TEST(TraceDispatcher, ColdSleepDuringTransmitTimesOutOriginalThenAllowsFreshTraffic) {
+  ResumableRadio radio;Clock clock;StaticPoolPacketManager pool(4);Dispatch d(radio,clock,pool);d.begin();
+  d.submit();clock.now=101;d.loop();ASSERT_EQ(1u,radio.sends);
+  zen::RadioPowerRecovery power;auto stop=[&](){radio.powerOff();};
+  auto start=[&](){return zen::RadioPowerRecovery::restore([&](){return radio.std_init(nullptr);},radio,false,[](){});};
+  power.setEnabled(false,102,stop,start);clock.now=5000;
+  ASSERT_TRUE(power.setEnabled(true,clock.now,stop,start));d.loop();EXPECT_EQ(1u,d.failed);
+  EXPECT_EQ(4,pool.getFreeCount());d.submit();++clock.now;d.loop();EXPECT_EQ(2u,radio.sends);
+  radio.complete=true;clock.now+=50;d.loop();EXPECT_EQ(4,pool.getFreeCount());EXPECT_EQ(1u,d.completed);
+}

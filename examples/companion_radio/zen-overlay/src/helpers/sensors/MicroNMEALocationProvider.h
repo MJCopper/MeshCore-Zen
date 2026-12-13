@@ -3,6 +3,7 @@
 #include "LocationProvider.h"
 #include <MicroNMEA.h>
 #include <RTClib.h>
+#include <helpers/sensors/GpsGuard.h>
 #include <helpers/RefCountedDigitalPin.h>
 #include "../../../app/zen/GpsMetrics.h"
 #include "../../../app/zen/GpsFreshness.h"
@@ -41,7 +42,7 @@
 #endif
 
 class MicroNMEALocationProvider : public LocationProvider, public zen::GpsMetrics {
-    char _nmeaBuffer[100];
+    char _nmeaBuffer[116] = {};
     MicroNMEA nmea;
     mesh::RTCClock* _clock;
     Stream* _gps_serial;
@@ -93,7 +94,7 @@ class MicroNMEALocationProvider : public LocationProvider, public zen::GpsMetric
 
 public :
     MicroNMEALocationProvider(Stream& ser, mesh::RTCClock* clock = NULL, int pin_reset = GPS_RESET, int pin_en = GPS_EN,RefCountedDigitalPin* peripher_power=NULL) :
-    nmea(_nmeaBuffer, sizeof(_nmeaBuffer)), _clock(clock), _gps_serial(&ser), _peripher_power(peripher_power), _pin_reset(pin_reset), _pin_en(pin_en) {
+    nmea(_nmeaBuffer, 100), _clock(clock), _gps_serial(&ser), _peripher_power(peripher_power), _pin_reset(pin_reset), _pin_en(pin_en) {
         if (_pin_reset != -1) {
             pinMode(_pin_reset, OUTPUT);
             digitalWrite(_pin_reset, GPS_RESET_ACTIVE);
@@ -116,6 +117,7 @@ public :
     }
 
     void begin() override {
+        _gpsOn=true;
         _begin_calls++;
         claim();
         if (_pin_en != -1) {
@@ -145,6 +147,7 @@ public :
     }
 
     void stop() override {
+        _gpsOn=false;
         _stop_calls++;
         if (_pin_en != -1) {
             digitalWrite(_pin_en, !GPS_EN_ACTIVE);
@@ -155,7 +158,8 @@ public :
         release();
     }
 
-    bool isEnabled() override {
+    bool isActive() override {
+        if(!_gpsOn)return false;
         // directly read the enable pin if present as gps can be
         // activated/deactivated outside of here ...
         if (_pin_en != -1) {
@@ -184,8 +188,8 @@ public :
     }
 
     long getTimestamp() override { 
-        DateTime dt(nmea.getYear(), nmea.getMonth(),nmea.getDay(),nmea.getHour(),nmea.getMinute(),nmea.getSecond());
-        return dt.unixtime();
+        return GpsGuard::epochFromFields(nmea.getYear(),nmea.getMonth(),nmea.getDay(),
+            nmea.getHour(),nmea.getMinute(),nmea.getSecond());
     } 
 
     void drain() { while (_gps_serial->available()) _gps_serial->read(); }
@@ -238,11 +242,20 @@ public :
                     // carries a valid fix. Other valid NMEA sentences must not
                     // make an old position look fresh.
                     const char* message_id = nmea.getMessageID();
-                    if (parsed && isValid() &&
-                        (strcmp(message_id, "GGA") == 0 || strcmp(message_id, "RMC") == 0)) {
+                    unsigned fields=0;
+                    for(const char* p=nmea.getSentence();*p && *p!='*';++p)if(*p==',')++fields;
+                    // Fixed-width parser skips must not reuse a previous
+                    // sentence's bytes after a truncated GGA/RMC field list.
+                    bool complete=(strcmp(message_id,"GGA")==0 && fields>=14) ||
+                                  (strcmp(message_id,"RMC")==0 && fields>=11);
+                    if (parsed && nmea.isValid() && complete) {
                         _fix.record(millis(), nmea.isValid());
                         _last_fix_ms = millis();
                         _fix_seen = true;
+                        _lastFix.valid=true;
+                        _lastFix.latitude=nmea.getLatitude();_lastFix.longitude=nmea.getLongitude();
+                        _lastFix.altitude=getAltitude();_lastFix.satellites=nmea.getNumSatellites();
+                        _lastFix.timestamp=getTimestamp();_lastFix.acquiredAt=millis();
                     }
                 } else {
                     _nmea_checksum_bad++;
@@ -258,7 +271,7 @@ public :
             if (!_time_sync_needed && _clock != NULL && (millis() - _last_time_sync) > TIME_SYNC_INTERVAL) {
                 _time_sync_needed = true;
             }
-            if (_time_sync_needed && time_valid > 2) {
+            if (_time_sync_needed && time_valid > 2 && getTimestamp()!=0) {
                 if (_clock != NULL) {
                     _clock->setCurrentTime(getTimestamp());
                     _time_sync_needed = false;
@@ -285,7 +298,7 @@ public :
         // "req:" prefix added by CommonCLI.
         snprintf(out, out_size,
             "en:%u ub:%lu ua:%s ok:%lu bad:%lu na:%s sat:%ld fix:%u fa:%s bc:%lu sc:%lu",
-            isEnabled() ? 1U : 0U,
+            isActive() ? 1U : 0U,
             (unsigned long)_uart_bytes,
             uart_age,
             (unsigned long)_nmea_checksum_ok,

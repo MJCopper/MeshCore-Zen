@@ -3,7 +3,7 @@
 #include <type_traits>
 #include <stdio.h>
 #include <string.h>
-#include "../../NodePrefs.h"
+#include <helpers/CompanionNodePrefs.h>
 
 // Firmware's own boot-default radio params.
 #ifndef LORA_FREQ

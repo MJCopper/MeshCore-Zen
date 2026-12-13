@@ -617,7 +617,7 @@ class HomeScreen : public ZenUIScreen {
     LocationProvider* loc = _sensors ? _sensors->getLocationProvider() : nullptr;
     // Reflect the receiver's live power state, including temporary boot-time
     // sync and periodic acquisition windows while the configured mode sleeps.
-    bool gps_on  = loc && loc->isEnabled();
+    bool gps_on  = loc && loc->isActive();
     bool mute_on = _task->isNotificationAudioMuted();
     bool advert_visible = the_mesh.advertIndicatorActive();
     struct Sicon { bool active; const MiniIcon* icon; bool boxed; bool blink; };
@@ -946,7 +946,7 @@ public:
       display.drawTextLeftAlign(0, y, buf);
       const char* receiver_state = "Off";
       char receiver_buf[16];
-      if (nmea != NULL && nmea->isEnabled())
+      if (nmea != NULL && nmea->isActive())
         receiver_state = nmea->isValid() ? "Fix" : "Search";
       else if (gps_state) {
         uint32_t retry_ms;
@@ -968,7 +968,7 @@ public:
       }
 #ifdef PIN_GPS_SWITCH
       bool hw_gps_state = digitalRead(PIN_GPS_SWITCH);
-      if (gps_state && !hw_gps_state && (nmea == NULL || !nmea->isEnabled()))
+      if (gps_state && !hw_gps_state && (nmea == NULL || !nmea->isActive()))
         receiver_state = "HW Off";
 #endif
       display.drawTextRightAlign(display.width()-1, y, receiver_state);
@@ -1672,7 +1672,7 @@ void UITask::tickBootTimeSync() {
   // that logical state to BootTimeSync so it can still observe an external RTC
   // generation change without mistaking the restriction for a manual GPS-off.
   bool enabled = low_power && _power.requests().gps_time_sync
-      ? true : loc && loc->isEnabled();
+      ? true : loc && loc->isActive();
   zen::TimeLocationCoordinator::Actions actions = _time_location.tick(
       rtc_clock.getSetGeneration(), configured_on, enabled, !low_power,
       _node_prefs ? _node_prefs->gps_interval : 0, _gps,
@@ -3026,7 +3026,7 @@ bool UITask::savePrefsIfDirty(bool& dirty) {
   // Keep the dirty flag set when persistence fails so a later exit/shutdown
   // can retry the write. MyMesh reports the failure through the shared event
   // path, avoiding a second popup here.
-  if (!the_mesh.savePrefs()) {
+  if (!the_mesh.saveAllPrefs()) {
     _deferred_prefs_save = true;
     _deferred_prefs_attempts = 0;
     _deferred_prefs_save_ms = millis() + 5000;
@@ -3049,7 +3049,7 @@ void UITask::shutdown(bool restart){
   // Settings normally commit on Back. A shutdown is also an exit, and may be
   // initiated asynchronously by the battery guard while that screen is open.
   if (settings) ((SettingsScreen*)settings)->prepareForShutdown();
-  the_mesh.savePrefs();
+  the_mesh.saveAllPrefs();
   the_mesh.flushDirtyContacts();
 
   // Auto-save the live GPS trail before power-off when the user enabled it
@@ -3412,7 +3412,7 @@ void UITask::loop() {
   // time to render; repeated toggles inside the window collapse to one write.
   if (_deferred_prefs_save
       && (int32_t)(millis() - _deferred_prefs_save_ms) >= 0) {
-    if (the_mesh.savePrefs()) {
+    if (the_mesh.saveAllPrefs()) {
       _deferred_prefs_save = false;
       _deferred_prefs_attempts = 0;
     } else if (++_deferred_prefs_attempts < 3) {
@@ -3554,7 +3554,7 @@ void UITask::onContactRemoved(const uint8_t* pub_key) {
   // (narrower than the 6-byte one above), so compare only that many bytes.
   changed |= zen::NotificationPreferences::removeContact(_node_prefs, pub_key);
 
-  if (changed) the_mesh.savePrefs();
+  if (changed) the_mesh.saveAllPrefs();
 }
 
 // CONTRACT: every ZenPrefs field that keys on a channel index is cleared here,
@@ -3573,7 +3573,7 @@ void UITask::onChannelRemoved(uint8_t channel_idx) {
     changed = true;
   }
 
-  if (changed) the_mesh.savePrefs();
+  if (changed) the_mesh.saveAllPrefs();
 }
 
 bool UITask::currentLocation(int32_t& lat, int32_t& lon) const {
@@ -3678,7 +3678,7 @@ void UITask::setGPSMode(uint8_t mode) {
   _node_prefs->gps_adaptive = zen::GpsMode::isAdaptive(mode);
 
   applyGpsPrefs();
-  if (!the_mesh.savePrefs()) return;
+  if (!the_mesh.saveAllPrefs()) return;
   notify(UIEventType::ack);
 
   char alert[32];

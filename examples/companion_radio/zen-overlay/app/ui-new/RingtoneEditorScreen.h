@@ -54,7 +54,7 @@ class RingtoneEditorScreen : public ZenUIScreen {
       _prefs->ringtone_bpm_idx = _bpm_idx;
       _prefs->ringtone_len = _len;
     }
-    if (!the_mesh.savePrefs()) return false;
+    if (!the_mesh.saveAllPrefs()) return false;
     snapshot();
     return true;
   }

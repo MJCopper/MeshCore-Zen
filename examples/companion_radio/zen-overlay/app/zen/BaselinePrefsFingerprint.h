@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../../NodePrefs.h"
+#include <helpers/CompanionNodePrefs.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -32,6 +32,13 @@ public:
     BASE_PREF(tz_offset);
     BASE_PREF(rx_delay_base); BASE_PREF(ble_pin); BASE_PREF(advert_loc_policy);
     BASE_PREF(buzzer_quiet); BASE_PREF(vibe_quiet); BASE_PREF(gps_enabled);
+    BASE_PREF(ble_name); BASE_PREF(adc_multiplier);
+    BASE_PREF(gps_period); BASE_PREF(gps_fence); BASE_PREF(gps_first_fix); BASE_PREF(gps_guard);
+#ifdef DISPLAY_CLASS
+    BASE_PREF(ui_show_clock); BASE_PREF(ui_auto_off_delay); BASE_PREF(ui_backlight_delay);
+    BASE_PREF(ui_backlight_on_keys); BASE_PREF(ui_backlight_on_msgs); BASE_PREF(ui_max_partial);
+    BASE_PREF(ui_auto_off_blank); BASE_PREF(ui_auto_off_keep_msgs); BASE_PREF(ui_nd_name); BASE_PREF(ui_gps_action);
+#endif
     BASE_PREF(gps_interval); BASE_PREF(autoadd_config); BASE_PREF(rx_boosted_gain);
     BASE_PREF(radio_fem_rxgain); BASE_PREF(radio_fem_txgain);
     uint8_t repeat = p.isRepeatEn() ? 1 : 0; f.add(&repeat, sizeof(repeat));

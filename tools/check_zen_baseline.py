@@ -10,7 +10,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = "81dbae592ffad40b4212bc0b37e82b38da08f4bc"
+BASELINE = "a2921870ce519bc05db29e1a8aa6d717ba19624c"
 PROTECTED = (
     "src",
     "include",
@@ -28,6 +28,7 @@ SHADOW_ROOTS = (("app", ROOT / "examples/companion_radio"),
 FORBIDDEN_SHADOWS = {
     "src/Dispatcher.cpp", "src/Dispatcher.h", "src/Mesh.cpp", "src/Mesh.h",
     "src/helpers/BaseChatMesh.cpp", "src/helpers/BaseChatMesh.h",
+    "src/helpers/CompanionNodePrefs.h",
     "src/helpers/ArduinoSerialInterface.cpp",
     "src/helpers/ArduinoSerialInterface.h",
     "src/helpers/BaseSerialInterface.h",
@@ -52,10 +53,11 @@ def check_shadows() -> list[str]:
             if not path.is_file():
                 continue
             relative = path.relative_to(overlay_root)
-            baseline = baseline_root / relative
+            key = f"{namespace}/{relative.as_posix()}"
+            entry = manifest.get(key, {})
+            baseline = ROOT / entry["baseline_path"] if "baseline_path" in entry else baseline_root / relative
             if not baseline.exists():
                 continue
-            key = f"{namespace}/{relative.as_posix()}"
             actual.add(key)
             if key in FORBIDDEN_SHADOWS:
                 errors.append(f"forbidden core shadow: {key}")
@@ -83,7 +85,7 @@ def check_shadows() -> list[str]:
 
 
 def reviewed_dispatcher_patch(name: str, expected: bytes, entry: dict) -> bytes:
-    """Apply the sole authorised multi-flood patch to the immutable trace pin."""
+    """Apply the sole authorised multi-flood patch to the pinned upstream release."""
     patch_name = entry.get("extension_patch")
     if patch_name != "tools/zen_multi_flood_dispatcher.patch":
         raise ValueError("only the multi-flood Dispatcher patch is permitted")
@@ -93,8 +95,8 @@ def reviewed_dispatcher_patch(name: str, expected: bytes, entry: dict) -> bytes:
     paths = {line[6:] for line in data.decode().splitlines() if line.startswith("+++ b/")}
     if paths != {"src/Dispatcher.h", "src/Dispatcher.cpp"}:
         raise ValueError("multi-flood patch must touch only the two Dispatcher files")
-    if entry["source_commit"] != "99dc14489bcaf529be7957a998863c5acc8713e8":
-        raise ValueError("multi-flood must preserve the immutable sensor trace base")
+    if entry["source_commit"] != "a2921870ce519bc05db29e1a8aa6d717ba19624c":
+        raise ValueError("multi-flood must preserve the pinned upstream release and reviewed trace hooks")
     with tempfile.TemporaryDirectory() as directory:
         target = Path(directory) / name
         target.parent.mkdir(parents=True)
@@ -102,7 +104,7 @@ def reviewed_dispatcher_patch(name: str, expected: bytes, entry: dict) -> bytes:
         applied = subprocess.run(["git", "apply", "--unsafe-paths", "--include=" + name, "-"],
                                  input=data, cwd=directory, capture_output=True, check=False)
         if applied.returncode:
-            raise ValueError("multi-flood patch no longer applies to its trace base")
+            raise ValueError("multi-flood patch no longer applies to its release base")
         return target.read_bytes()
 
 

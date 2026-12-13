@@ -1,24 +1,8 @@
---- a/src/Dispatcher.h
-+++ b/src/Dispatcher.h
-@@ -162,6 +162,15 @@
-   virtual void onTxStarted(Packet* packet, uint32_t now_millis) { }
-   virtual void logTx(Packet* packet, int len) { }
-   virtual void logTxFail(Packet* packet, int len) { }
-+  // Return true only when the hook takes ownership of the completed packet.
-+  virtual bool retainAfterTransmit(Packet* packet, uint32_t completed_at) { return false; }
-+  virtual void onPacketReleased(Packet* packet) { }
-+  // Optional packets wait outside the normal queue. Service may release waiting
-+  // packets, but must never release active. Selection transfers ownership here.
-+  virtual void serviceOptionalPackets(uint32_t now, const Packet* active) { }
-+  virtual Packet* getOptionalPacket(uint32_t now) { return nullptr; }
-+  virtual void deferOptionalPackets(uint32_t now) { }
-+  virtual bool allowPacketStart(Packet* packet, uint32_t now) { return true; }
-   virtual const char* getLogDateTime() { return ""; }
- 
-   virtual float getAirtimeBudgetFactor() const;
+diff --git a/src/Dispatcher.cpp b/src/Dispatcher.cpp
+index c0610b7f..6a67b877 100644
 --- a/src/Dispatcher.cpp
 +++ b/src/Dispatcher.cpp
-@@ -70,6 +70,7 @@
+@@ -70,6 +70,7 @@ void Dispatcher::loop() {
      next_floor_calib_time = futureMillis(NOISE_FLOOR_CALIB_INTERVAL);
    }
    _radio->loop();
@@ -26,7 +10,7 @@
  
    // check for radio 'stuck' in mode other than Rx
    bool is_recv = _radio->isInRecvMode();
-@@ -112,7 +113,7 @@
+@@ -112,7 +113,7 @@ void Dispatcher::loop() {
        } else {
          n_sent_direct++;
        }
@@ -35,7 +19,7 @@
        outbound = NULL;
      } else if (millisHasNowPassed(outbound_expiry)) {
        MESH_DEBUG_PRINTLN("%s Dispatcher::loop(): WARNING: outbound packed send timed out!", getLogDateTime());
-@@ -273,12 +274,17 @@
+@@ -273,12 +274,17 @@ void Dispatcher::processRecvPacket(Packet* pkt) {
  }
  
  void Dispatcher::checkSend() {
@@ -54,7 +38,7 @@
      float duty_cycle = 1.0f / (1.0f + getAirtimeBudgetFactor());
      unsigned long needed = est_airtime / MIN_TX_BUDGET_AIRTIME_DIV - tx_budget_ms;
      next_tx_time = futureMillis((unsigned long)(needed / duty_cycle));
-@@ -287,6 +293,10 @@
+@@ -287,6 +293,10 @@ void Dispatcher::checkSend() {
    
    if (!millisHasNowPassed(next_tx_time)) return;
    if (_radio->isReceiving()) {
@@ -65,21 +49,20 @@
      if (cad_busy_start == 0) {
        cad_busy_start = _ms->getMillis();   // record when CAD busy state started
      }
-@@ -302,9 +312,10 @@
+@@ -302,9 +312,10 @@ void Dispatcher::checkSend() {
        return;
      }
    }
 -  cad_busy_start = 0;  // reset busy state
--
--  outbound = _mgr->getNextOutbound(_ms->getMillis());
 +  if (normal_ready) cad_busy_start = 0;  // optional traffic preserves normal CAD state
-+
+ 
+-  outbound = _mgr->getNextOutbound(_ms->getMillis());
 +  outbound = normal_ready ? _mgr->getNextOutbound(_ms->getMillis())
 +                          : getOptionalPacket((uint32_t)_ms->getMillis());
    if (outbound) {
      int len = 0;
      uint8_t raw[MAX_TRANS_UNIT];
-@@ -319,12 +330,17 @@
+@@ -319,12 +330,17 @@ void Dispatcher::checkSend() {
  
      if (len + outbound->payload_len > MAX_TRANS_UNIT) {
        MESH_DEBUG_PRINTLN("%s Dispatcher::checkSend(): FATAL: Invalid packet queued... too long, len=%d", getLogDateTime(), len + outbound->payload_len);
@@ -98,7 +81,15 @@
        outbound_start = _ms->getMillis();
        bool success = _radio->startSendRaw(raw, len);
        if (!success) {
-@@ -366,6 +382,7 @@
+@@ -337,6 +353,7 @@ void Dispatcher::checkSend() {
+         return;
+       }
+       outbound_expiry = futureMillis(max_airtime);
++      onTxStarted(outbound, outbound_start);
+ 
+     #if MESH_PACKET_LOGGING
+       Serial.print(getLogDateTime());
+@@ -365,6 +382,7 @@ Packet* Dispatcher::obtainNewPacket() {
  }
  
  void Dispatcher::releasePacket(Packet* packet) {
@@ -106,3 +97,68 @@
    _mgr->free(packet);
  }
  
+@@ -377,6 +395,21 @@ void Dispatcher::sendPacket(Packet* packet, uint8_t priority, uint32_t delay_mil
+   }
+ }
+ 
++bool Dispatcher::isQueuedPacket(const Packet* packet) const {
++  for (int i = 0; i < _mgr->getOutboundTotal(); i++)
++    if (_mgr->getOutboundByIdx(i) == packet) return true;
++  return false;
++}
++
++bool Dispatcher::cancelQueuedPacket(Packet* packet) {
++  for (int i = 0; i < _mgr->getOutboundTotal(); i++) {
++    if (_mgr->getOutboundByIdx(i) != packet) continue;
++    releasePacket(_mgr->removeOutboundByIdx(i));
++    return true;
++  }
++  return false;
++}
++
+ // Utility function -- handles the case where millis() wraps around back to zero
+ //   2's complement arithmetic will handle any unsigned subtraction up to HALF the word size (32-bits in this case)
+ bool Dispatcher::millisHasNowPassed(unsigned long timestamp) const {
+@@ -387,4 +420,4 @@ unsigned long Dispatcher::futureMillis(int millis_from_now) const {
+   return _ms->getMillis() + millis_from_now;
+ }
+ 
+-}
+\ No newline at end of file
++}
+diff --git a/src/Dispatcher.h b/src/Dispatcher.h
+index f99413c6..47307f41 100644
+--- a/src/Dispatcher.h
++++ b/src/Dispatcher.h
+@@ -160,8 +160,18 @@ protected:
+   virtual void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) { }   // custom hook
+ 
+   virtual void logRx(Packet* packet, int len, float score) { }   // hooks for custom logging
++  virtual void onTxStarted(Packet* packet, uint32_t now_millis) { }
+   virtual void logTx(Packet* packet, int len) { }
+   virtual void logTxFail(Packet* packet, int len) { }
++  // Return true only when the hook takes ownership of the completed packet.
++  virtual bool retainAfterTransmit(Packet* packet, uint32_t completed_at) { return false; }
++  virtual void onPacketReleased(Packet* packet) { }
++  // Optional packets wait outside the normal queue. Service may release waiting
++  // packets, but must never release active. Selection transfers ownership here.
++  virtual void serviceOptionalPackets(uint32_t now, const Packet* active) { }
++  virtual Packet* getOptionalPacket(uint32_t now) { return nullptr; }
++  virtual void deferOptionalPackets(uint32_t now) { }
++  virtual bool allowPacketStart(Packet* packet, uint32_t now) { return true; }
+   virtual const char* getLogDateTime() { return ""; }
+ 
+   virtual float getAirtimeBudgetFactor() const;
+@@ -181,6 +191,12 @@ public:
+   void releasePacket(Packet* packet);
+   void sendPacket(Packet* packet, uint8_t priority, uint32_t delay_millis=0);
+ 
++protected:
++  bool isQueuedPacket(const Packet* packet) const;
++  bool cancelQueuedPacket(Packet* packet);
++
++public:
++
+   unsigned long getTotalAirTime() const { return total_air_time; }
+   unsigned long getReceiveAirTime() const {return rx_air_time; }
+   unsigned long getRemainingTxBudget() const { return tx_budget_ms; }

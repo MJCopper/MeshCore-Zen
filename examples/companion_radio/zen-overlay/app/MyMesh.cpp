@@ -424,7 +424,7 @@ void MyMesh::onContactOverwrite(const uint8_t* pub_key) {
     _store->deleteBlobByKey(pub_key, PUB_KEY_SIZE); // delete from storage
   if(_repeater_trace.ownsTarget(pub_key)) _repeater_trace.cancel(zen::RepeaterTraceSession::NODE_REMOVED);
   if (_ui) _ui->onContactRemoved(pub_key); // same cleanup as an explicit CMD_REMOVE_CONTACT
-  if (_serial->isConnected()) {
+  if (_serial && _serial->isConnected()) {
     out_frame[0] = PUSH_CODE_CONTACT_DELETED;
     memcpy(&out_frame[1], pub_key, PUB_KEY_SIZE);
     _serial->writeFrame(out_frame, 1 + PUB_KEY_SIZE);
@@ -432,7 +432,7 @@ void MyMesh::onContactOverwrite(const uint8_t* pub_key) {
 }
 
 void MyMesh::onContactsFull() {
-  if (_serial->isConnected()) {
+  if (_serial && _serial->isConnected()) {
     out_frame[0] = PUSH_CODE_CONTACTS_FULL;
     _serial->writeFrame(out_frame, 1);
   }
@@ -1586,6 +1586,7 @@ void MyMesh::onTxStarted(mesh::Packet* packet,uint32_t now) {
 }
 
 uint32_t MyMesh::sendPing(const uint8_t* dest_pubkey, uint8_t hash_width) {
+  if(!radioAvailable())return 0;
   if (hash_width == 0 || hash_width > 2) return 0;
 
   // Generate random tag and auth code
@@ -2079,6 +2080,8 @@ void MyMesh::begin() {
   _prefs.tx_power_dbm = constrain(_prefs.tx_power_dbm, -9, MAX_LORA_TX_POWER);
   _prefs.gps_enabled = constrain(_prefs.gps_enabled, 0, 1);
   _prefs.gps_interval = constrain(_prefs.gps_interval, 0UL, 86400UL);
+  _prefs.adc_multiplier = constrain(_prefs.adc_multiplier, 0.0f, 10.0f);
+  if (!board.setAdcMultiplier(_prefs.adc_multiplier)) _prefs.adc_multiplier = 0.0f;
   _baseline_fingerprint = zen::BaselinePrefsFingerprint::calculate(_prefs);
   _baseline_fingerprint_valid = true;
   _zen_store.begin(_store->getSecondaryFS(), _store->getPrimaryFS());
@@ -2098,7 +2101,7 @@ void MyMesh::begin() {
   bool prefs_changed = zen::ConfigMaintenance::apply(_prefs) ||
                        !zen_prefs_loaded || _zen_store.recoveryNeeded();
   if (prefs_changed && !_zen_store.writeLocked()) {
-    savePrefs();
+    saveAllPrefs();
   }
 
   _active_ble_pin = _prefs.ble_pin;
@@ -2140,34 +2143,36 @@ void MyMesh::applyRadioParams() {
 void MyMesh::applyPowerState(bool low_power, bool emergency) {
   if(low_power) _manual_adverts.clear();
   emergency = low_power && emergency;
-  if (_low_power_mode == low_power && _emergency_mode == emergency) return;
+  const bool wanted = !low_power || emergency;
+  if (_low_power_mode == low_power && _emergency_mode == emergency &&
+      (!wanted || _radio_power.ready())) return;
 
-  const bool was_available = radioAvailable();
   _low_power_mode = low_power;
   _emergency_mode = emergency;
   syncMultiFlood();
-  const bool available = radioAvailable();
   if(low_power) _repeater_trace.cancel(zen::RepeaterTraceSession::POWER_RESTRICTED);
 
-  if (!available) {
+  if (!wanted) {
     _repeater_trace.cancel(zen::RepeaterTraceSession::POWER_RESTRICTED);
     _repeater_signal.cancelDiscovery();
     _pending_node_discover_tag=0;
     _pending_node_discover_until=0;
     _pending_node_discover_silent=false;
     clearPendingReqs();
-    // MeshCore exclusively owns its outbound queue. Suspending the peripheral
-    // must not free, reorder or reinterpret packets already accepted by the
-    // dispatcher.
-    radio_driver.powerOff();
-  } else if (!was_available) {
-    // Restore the normal MeshCore wrapper and interrupt state. recvRaw() arms
-    // continuous receive during the next application mesh loop.
-    radio_driver.begin();
-    applyRadioParams();
-    radio_driver.setTxPower(_prefs.tx_power_dbm);
-    radio_driver.setRxBoostedGainMode(_prefs.rx_boosted_gain);
   }
+  // Cold sleep loses chip configuration. Restore the boot hardware setup before
+  // restarting the MeshCore wrapper and applying saved RF settings. A failed
+  // start keeps all send entry points unavailable and is retried by loop().
+  _radio_power.setEnabled(wanted,(uint32_t)_ms->getMillis(),
+    [&]() { radio_driver.powerOff(); },
+    [&]() {
+      return zen::RadioPowerRecovery::restore([](){return radio_reinitialize();},radio_driver,
+        _prefs.rx_boosted_gain!=0,[&]() {
+          applyRadioParams();
+          radio_driver.setCADEnabled(_prefs.cad_enabled!=0);
+        });
+    });
+  syncMultiFlood();
 
   if (!low_power)
     _next_auto_advert_ms = _prefs.advert_auto_interval_sec
@@ -2384,7 +2389,9 @@ void MyMesh::handleCmdFrame(size_t len) {
                         ? ERR_CODE_NOT_FOUND
                         : ERR_CODE_UNSUPPORTED_CMD); // unknown recipient, or unsupported TXT_TYPE_*
     }
-  } else if (cmd_frame[0] == CMD_SEND_CHANNEL_TXT_MSG) { // send GroupChannel text msg
+  } else if (cmd_frame[0] == CMD_SEND_CHANNEL_TXT_MSG && len >= 7) { // send GroupChannel text msg
+    // 7 = code, txt_type, channel_idx and the 4 byte timestamp; the text may be empty.
+    // Without this the text length below is computed as len - 7 and turns negative.
     int i = 1;
     uint8_t txt_type = cmd_frame[i++]; // should be TXT_TYPE_PLAIN
     uint8_t channel_idx = cmd_frame[i++];
@@ -3291,7 +3298,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   if(!strcmp(command,"get trace.login")){strcpy(reply,_prefs.tracePublicLogin()?"> public":"> off");return true;}
   if(!strncmp(command,"set trace.login ",16)) {
     const char* value=command+16;if(strcmp(value,"public") && strcmp(value,"off")){strcpy(reply,"ERR: public|off");return true;}
-    _prefs.setTracePublicLogin(!strcmp(value,"public"));strcpy(reply,savePrefs()?"OK":"ERR: save failed");return true;
+    _prefs.setTracePublicLogin(!strcmp(value,"public"));strcpy(reply,saveAllPrefs()?"OK":"ERR: save failed");return true;
   }
 
   while (*command == ' ') command++; // skip leading spaces
@@ -3307,13 +3314,39 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
       [&](uint8_t mode) { return setMultiFloodMode(mode); })) return true;
 
   if (_prefs.getRadioPrefs()->handleCommand(command, sender_timestamp, reply)) {  // is radio CLI command?
-    if (_prefs.getRadioPrefs()->isDirty()) { savePrefs(); }
+    if (_prefs.getRadioPrefs()->isDirty()) { saveAllPrefs(); }
     return true;
   }
 
+#if ENV_INCLUDE_GPS
+  if(auto location=sensors.getLocationProvider()) {
+    // Zen owns acquisition windows and temporary requests. Do not acknowledge
+    // an upstream first-fix edit that this scheduler cannot apply.
+    if(!strncmp(command,"gps firstfix",12)) {
+      strcpy(reply,!strcmp(command,"gps firstfix")
+        ?"> acquisition timeout managed by Zen GPS mode":"Error, use Zen GPS mode");return true;
+    }
+    const uint32_t period_before=_prefs.gps_period;
+    _prefs.gps_period=_prefs.gps_interval;
+    zen::GpsCommandAdapter gps_commands(*location,sensors);
+    if (_prefs.getGpsPrefs()->handleCommand(command, gps_commands, reply)) {
+      if (_prefs.getGpsPrefs()->isDirty()) {
+        if(_prefs.gps_period!=_prefs.gps_interval) {
+          _prefs.gps_interval=_prefs.gps_period;_prefs.gps_adaptive=0;
+        }
+        if(!saveAllPrefs())strcpy(reply,"Error, save failed");
+        if(_ui)_ui->onPrefsCommitted(AbstractUITask::PREFS_APPLY_GPS);
+        else applyGpsPrefs();
+      } else _prefs.gps_period=period_before;
+      return true;
+    }
+    _prefs.gps_period=period_before;
+  }
+#endif
+
   // hook for variant-specific CLI processing
   if (board.handleCommand(command, sender_timestamp, reply)) {
-    if (_prefs.isDirty()) { savePrefs(); }
+    if (_prefs.isDirty()) { saveAllPrefs(); }
     return true;
   }
 
@@ -3330,7 +3363,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   if (memcmp(command, "set name ", 9) == 0) {
     if (AdvertDataParser::isValidName(&command[9])) {
       StrHelper::strncpy(_prefs.node_name, &command[9], sizeof(_prefs.node_name));
-      savePrefs();
+      saveAllPrefs();
       strcpy(reply, "OK");
     } else {
       strcpy(reply, "Error, bad chars");
@@ -3342,23 +3375,64 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+#ifdef PIN_BUZZER
+  if (strcmp(command, "get buzzer") == 0) {
+    sprintf(reply, "> %s", _prefs.buzzer_quiet ? "off" : "on");
+    return true;
+  }
+  if (memcmp(command, "set buzzer ", 11) == 0) {
+    if (strcmp(&command[11], "on") == 0 || strcmp(&command[11], "off") == 0) {
+      _prefs.buzzer_quiet = strcmp(&command[11], "off") == 0;
+      saveAllPrefs();
+      strcpy(reply, "OK");
+    } else {
+      strcpy(reply, "Error: state must be on or off");
+    }
+    return true;
+  }
+#endif
+
   if (memcmp(command, "set pin ", 8) == 0) {
     _prefs.ble_pin = atoi(&command[8]);
-    savePrefs();
+    saveAllPrefs();
     sprintf(reply, "> pin is now %06d", _prefs.ble_pin);
+    return true;
+  }
+  if (strcmp(command, "set ble.name") == 0) {
+    _prefs.ble_name[0] = 0;
+    saveAllPrefs();
+    sprintf(reply, "> BLE name reset to %s%s (reboot to apply)", BLE_NAME_PREFIX, _prefs.node_name);
+    return true;
+  }
+  if (memcmp(command, "set ble.name ", 13) == 0) {
+    if (AdvertDataParser::isValidName(&command[13])) {
+      StrHelper::strncpy(_prefs.ble_name, &command[13], sizeof(_prefs.ble_name));
+      saveAllPrefs();
+      sprintf(reply, "> BLE name is now %s (reboot to apply)", _prefs.ble_name);
+    } else {
+      strcpy(reply, "Error, bad chars");
+    }
+    return true;
+  }
+  if (strcmp(command, "get ble.name") == 0) {
+    if (_prefs.ble_name[0]) {
+      sprintf(reply, "> %s", _prefs.ble_name);
+    } else {
+      sprintf(reply, "> %s%s", BLE_NAME_PREFIX, _prefs.node_name);
+    }
     return true;
   }
 
 #ifdef ENABLE_WIFI_INTERFACE
   if (memcmp(command, "set wifi.ssid ", 14) == 0) {
     StrHelper::strncpy(_prefs.wifi_ssid, &command[14], sizeof(_prefs.wifi_ssid));
-    savePrefs();
+    saveAllPrefs();
     sprintf(reply, "> wifi.ssid is now %s (set wifi.pwd too, then reboot)", _prefs.wifi_ssid);
     return true;
   }
   if (memcmp(command, "set wifi.pwd ", 13) == 0) {
     StrHelper::strncpy(_prefs.wifi_pwd, &command[13], sizeof(_prefs.wifi_pwd));
-    savePrefs();
+    saveAllPrefs();
     strcpy(reply, "> wifi.pwd updated (reboot to apply)");
     return true;
   }
@@ -3369,7 +3443,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   if (strcmp(command, "set wifi.clear") == 0) {
     _prefs.wifi_ssid[0] = 0;
     _prefs.wifi_pwd[0] = 0;
-    savePrefs();
+    saveAllPrefs();
     strcpy(reply, "> wifi config cleared (reboot to apply)");
     return true;
   }
@@ -3379,7 +3453,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   }
   if (memcmp(command, "set wifi.enabled ", 17) == 0) {
     _prefs.wifi_enabled = atoi(&command[17]) ? 1 : 0;
-    savePrefs();
+    saveAllPrefs();
     sprintf(reply, "> wifi.enabled is now %d (reboot to apply)", _prefs.wifi_enabled);
     return true;
   }
@@ -3411,6 +3485,33 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
 
+  if (memcmp(command, "set adc.multiplier ", 19) == 0) {   // same as CommonCLI
+    float mult = atof(&command[19]);
+    if (mult < 0.0f || mult > 10.0f) {
+      strcpy(reply, "Error, must be from 0 to 10");
+    } else if (board.setAdcMultiplier(mult)) {
+      _prefs.adc_multiplier = mult;
+      saveAllPrefs();
+      if (mult == 0.0f) {
+        strcpy(reply, "OK - using default board multiplier");
+      } else {
+        sprintf(reply, "OK - multiplier set to %.3f", mult);
+      }
+    } else {
+      strcpy(reply, "Error: unsupported");
+    }
+    return true;
+  }
+  if (strcmp(command, "get adc.multiplier") == 0) {
+    float mult = board.getAdcMultiplier();
+    if (mult == 0.0f) {
+      strcpy(reply, "Error: unsupported");
+    } else {
+      sprintf(reply, "> %.3f", mult);
+    }
+    return true;
+  }
+
   if (strcmp(command, "get tz.offset") == 0) {
     sprintf(reply, "> %g", zen::TimezonePolicy::offsetMinutes(
         _prefs.timezone_mode, _prefs.timezone_manual_min, _prefs.timezone_city,
@@ -3418,16 +3519,19 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     return true;
   }
   if (memcmp(command, "set tz.offset ", 14) == 0) {
-    int8_t tz = atof(&command[14]);
+    float tz = atof(&command[14]);
     if (tz < -12 || tz > 14) {
       strcpy(reply, "Error, must be from -12 to +14");
     } else {
       zen::TimezonePolicy::setCompanionOffset(_prefs, tz);
-      savePrefs();
+      saveAllPrefs();
       strcpy(reply, "OK");
     }
     return true;
   }
+// Stock ui.* commands belong to MeshCore's BaseUITask. Zen's screen and
+  // power settings are handled by its existing settings/CLI framework.
+
 
   return false;  // not handled
 }
@@ -3475,7 +3579,7 @@ void MyMesh::checkCLIRescueCmd() {
       bool success = _store->formatFileSystem();
       if (success) {
         _store->saveMainIdentity(self_id);
-        savePrefs();
+        saveAllPrefs();
         saveContacts();
         saveChannels();
         Serial.println("  > erase and rebuild done");
@@ -3619,7 +3723,7 @@ void MyMesh::checkCLIRescueCmd() {
     } else if (strcmp(cli_command, "reboot") == 0) {
       if (_ui) _ui->shutdown(true);
       else {
-        savePrefs();
+        saveAllPrefs();
         flushDirtyContacts();
         board.reboot();
       }
@@ -3667,6 +3771,9 @@ void MyMesh::checkSerialInterface() {
 }
 
 void MyMesh::loop() {
+  if ((!_low_power_mode || _emergency_mode) && !_radio_power.ready())
+    applyPowerState(_low_power_mode,_emergency_mode);
+
   syncMultiFlood();
   const uint32_t context=traceContext();
   if(context!=_trace_context) { _trace_context=context;_repeater_trace.contextChanged(); }
@@ -3682,7 +3789,7 @@ void MyMesh::loop() {
     _pending_node_discover_silent = false;
   }
 
-  if (_low_power_mode && !_emergency_mode) return;
+  if (!radioAvailable()) return;
 
   // Close UI relay-count windows. A zero count becomes a failed-to-hear marker;
   // one or more echoes retain their final count.
@@ -3750,6 +3857,7 @@ mesh::Packet* MyMesh::createConfiguredSelfAdvert() {
 // triggers. Contact export deliberately uses createConfiguredSelfAdvert()
 // directly because it serializes a packet without transmitting it.
 bool MyMesh::sendConfiguredSelfAdvert(bool flood,bool manual) {
+  if(!radioAvailable())return false;
   mesh::Packet* pkt = createConfiguredSelfAdvert();
   if (!pkt) return false;
   if(manual && !_manual_adverts.begin(pkt,millis())) {

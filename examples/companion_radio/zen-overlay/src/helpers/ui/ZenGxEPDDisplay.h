@@ -54,6 +54,12 @@ class ZenGxEPDDisplay : public ZenDisplayDriver {
 #else
   GxEPD2_BW<GxEPD2_150_BN, 200> display;
 #endif
+  void (*_busy_hook)() = nullptr;
+  static void busyCallback(const void* self) {
+    const auto* driver=static_cast<const ZenGxEPDDisplay*>(self);
+    if(driver->_busy_hook)driver->_busy_hook();
+    delay(1);
+  }
   bool _init = false;
   bool _isOn = false;
   uint16_t _curr_color;
@@ -67,6 +73,7 @@ class ZenGxEPDDisplay : public ZenDisplayDriver {
   int scale() const { return (width() >= height()) ? 2 : 1; }
 
 public:
+  void setBusyHook(void (*hook)()) override { _busy_hook=hook; }
 #if defined(EINK_DISPLAY_MODEL)
   ZenGxEPDDisplay() : ZenDisplayDriver(EINK_DISP_W, EINK_DISP_H),
     display(EINK_DISPLAY_MODEL(PIN_DISPLAY_CS, PIN_DISPLAY_DC, PIN_DISPLAY_RST, PIN_DISPLAY_BUSY)) {}
