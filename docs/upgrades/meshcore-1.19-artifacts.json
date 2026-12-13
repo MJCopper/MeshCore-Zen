@@ -1,0 +1,37 @@
+{
+  "baseline": "a2921870ce519bc05db29e1a8aa6d717ba19624c",
+  "firmware_version": "v1.19.0",
+  "environment": "Xiao_nrf52_archiver",
+  "validation_date": "2026-12-13",
+  "artifacts": {
+    "elf": {
+      "path": ".pio/build/Xiao_nrf52_archiver/firmware.elf",
+      "bytes": 554844,
+      "sha256": "c1dc4749a525ea56f383d4ce77d4471f049ea8eaf2391c3354cbe05bb7122422"
+    },
+    "hex": {
+      "path": ".pio/build/Xiao_nrf52_archiver/firmware.hex",
+      "bytes": 1008538,
+      "sha256": "828247071c3233aac69e498d4c4dcd6661089c27532e8b99a4f657fa73a192d5"
+    },
+    "zip": {
+      "path": ".pio/build/Xiao_nrf52_archiver/firmware.zip",
+      "bytes": 359339,
+      "sha256": "595dba56948ee1ccded3ea969aeada4fb9054e8625b78780246dcc0d20e7e9f3"
+    },
+    "uf2": {
+      "path": ".pio/build/Xiao_nrf52_archiver/firmware.uf2",
+      "bytes": 717312,
+      "sha256": "25d0a4fe5c2b52407bc2627148a83d12eff16cd06c1fb67a48f9565af499c7dc"
+    }
+  },
+  "dfu_zip_integrity": "passed",
+  "uf2_validation": {
+    "blocks": 1401,
+    "family_id": "0xADA52840",
+    "start_address": "0x27000",
+    "end_address_exclusive": "0x7e900",
+    "embedded_version": "v1.19.0",
+    "magic_sequence_payload_checks": "passed"
+  }
+}

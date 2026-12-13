@@ -1,4 +1,5 @@
 #pragma once
+#ifdef __cplusplus
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,3 +18,4 @@ struct NativeRadioDriver {
   void setTxPower(int power) { tx_power = power; }
 };
 inline NativeRadioDriver radio_driver;
+#endif

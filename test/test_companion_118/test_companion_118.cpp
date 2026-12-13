@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "../../examples/companion_radio/NodePrefs.h"
+#include "../../src/helpers/CompanionNodePrefs.h"
 #include <target.h>
 TEST(Companion118, RadioCommandsUpdateRealPreferencesAndDirtyState) {
   NodePrefs prefs;

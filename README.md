@@ -4,7 +4,7 @@
 > the archive node to the mesh.
 
 This branch provides a read-only, RAM-based Public-channel archive for a Seeed
-Studio XIAO nRF52840 and SX1262 LoRa radio. It is based on **MeshCore v1.18.0**
+Studio XIAO nRF52840 and SX1262 LoRa radio. It is based on **MeshCore v1.19.0**
 and presents archived messages through the standard MeshCore room interface.
 
 ## Supported hardware
@@ -89,6 +89,9 @@ Build the flashable firmware with:
 pio run -e Xiao_nrf52_archiver
 pio run -e Xiao_nrf52_archiver -t create_uf2
 ```
+
+Upstream baseline and validation are recorded in the
+[MeshCore 1.19 archiver integration record](./docs/upgrades/meshcore-1.19.md).
 
 Mesh routing and the room protocol are provided by
 [MeshCore](https://github.com/meshcore-dev/MeshCore).
