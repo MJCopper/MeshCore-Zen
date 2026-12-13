@@ -5,7 +5,7 @@
 #include <string>
 #include <Stream.h>
 
-#include "../../examples/companion_radio/NodePrefs.h"
+#include "../../src/helpers/CompanionNodePrefs.h"
 
 class ReplayStream : public Stream {
   const char* _text;
