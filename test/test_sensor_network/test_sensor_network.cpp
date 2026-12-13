@@ -667,10 +667,10 @@ TEST_F(TargetedSensorNetwork, FreshUnknownClientUsesLoginPathWithoutRedundantDis
 }
 
 TEST_F(TargetedSensorNetwork, ReplayProtectionUsesMonotonicRtcTagsRatherThanTraceRandomIds) {
-  relay(1).discovery_clients.getClientByIdx(0)->last_timestamp = 1799999999;
+  relay(1).discovery_clients.getClientByIdx(0)->last_req_timestamp = 1799999999;
   targetedRequest(2, 1); runUntil(15000);
   ASSERT_EQ(1u, relay(0).messages.size());
-  EXPECT_GE(relay(1).discovery_clients.getClientByIdx(0)->last_timestamp, 1800000000u);
+  EXPECT_GE(relay(1).discovery_clients.getClientByIdx(0)->last_req_timestamp, 1800000000u);
   EXPECT_EQ(1u, relay(1).discovery_requests);
   EXPECT_EQ(1, transmitted(SENSOR, PAYLOAD_TYPE_TRACE));
   expectCleanPools();

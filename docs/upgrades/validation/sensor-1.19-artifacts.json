@@ -1,0 +1,99 @@
+{
+  "release": "v1.19.0-sensor.1",
+  "upstream": "a2921870ce519bc05db29e1a8aa6d717ba19624c",
+  "artifacts": [
+    {
+      "environment": "Xiao_nrf52_bme680_sensor",
+      "uf2": {
+        "path": ".pio/build/Xiao_nrf52_bme680_sensor/Xiao_nrf52_bme680_sensor.uf2",
+        "bytes": 847360,
+        "sha256": "1d74fa7cbd734af1cedf123cbc1a2121331410dca6f19361fe729ac2f66728f5",
+        "blocks": 1655
+      },
+      "ota": {
+        "path": ".pio/build/Xiao_nrf52_bme680_sensor/firmware.zip",
+        "bytes": 424375,
+        "sha256": "136978a39298d0a3c7a362315c203fb0d8f90e57a72f5ad90ee4db4570892993",
+        "softdevice_req": [
+          291
+        ]
+      }
+    },
+    {
+      "environment": "Xiao_nrf52_sensor_baseline",
+      "uf2": {
+        "path": ".pio/build/Xiao_nrf52_sensor_baseline/Xiao_nrf52_sensor_baseline.uf2",
+        "bytes": 658944,
+        "sha256": "362e130e4b273342055fcdb23b62dd931500ecb2c325ad06100136b993a398df",
+        "blocks": 1287
+      },
+      "ota": {
+        "path": ".pio/build/Xiao_nrf52_sensor_baseline/firmware.zip",
+        "bytes": 330111,
+        "sha256": "240aa9ea9b6276af10d5d963759ded3a16cad20341112516254d2aeec6dffb01",
+        "softdevice_req": [
+          291
+        ]
+      }
+    },
+    {
+      "environment": "Xiao_nrf52_companion_radio_usb",
+      "uf2": {
+        "path": ".pio/build/Xiao_nrf52_companion_radio_usb/firmware.uf2",
+        "bytes": 792576,
+        "sha256": "5ab0191223fb24364a3adf3302607a34065d9bb8be5d1c8a7a328ac050e2419f",
+        "blocks": 1548
+      },
+      "ota": {
+        "path": ".pio/build/Xiao_nrf52_companion_radio_usb/firmware.zip",
+        "bytes": 396995,
+        "sha256": "cecc57da38786c6d49dec6084e60674df8b159692ef5fca9a3a00743d9461635",
+        "softdevice_req": [
+          291
+        ]
+      }
+    },
+    {
+      "environment": "Xiao_nrf52_repeater",
+      "uf2": {
+        "path": ".pio/build/Xiao_nrf52_repeater/firmware.uf2",
+        "bytes": 736256,
+        "sha256": "fe0aa5f3b106de89a2aabe4699b6709c7435b0caa9140cb87b0275dc1b8a7d63",
+        "blocks": 1438
+      },
+      "ota": {
+        "path": ".pio/build/Xiao_nrf52_repeater/firmware.zip",
+        "bytes": 368819,
+        "sha256": "33a2c14df1f55cc388141528898be9f169d5a1e19b77e6bc69fedd5f393d78cb",
+        "softdevice_req": [
+          291
+        ]
+      }
+    },
+    {
+      "environment": "Xiao_nrf52_room_server",
+      "uf2": {
+        "path": ".pio/build/Xiao_nrf52_room_server/firmware.uf2",
+        "bytes": 715264,
+        "sha256": "79ed1265beb9b9b5f2d7d9ad263e8bc2928fbdc48d52cdcf929993654847c863",
+        "blocks": 1397
+      },
+      "ota": {
+        "path": ".pio/build/Xiao_nrf52_room_server/firmware.zip",
+        "bytes": 358427,
+        "sha256": "5d4ff7f8d3d0ed35d7de5617177f941797c0f2f081c561d35891698654a6dab2",
+        "softdevice_req": [
+          291
+        ]
+      }
+    }
+  ],
+  "sensor_ota": {
+    "path": ".pio/build/Xiao_nrf52_bme680_sensor/MeshCore_BME680_Sensor_1.19_OTA_2026-12-13.zip",
+    "bytes": 424375,
+    "sha256": "136978a39298d0a3c7a362315c203fb0d8f90e57a72f5ad90ee4db4570892993",
+    "softdevice_req": [
+      291
+    ]
+  }
+}

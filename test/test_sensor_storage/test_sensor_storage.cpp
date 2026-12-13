@@ -267,6 +267,19 @@ TEST(SensorStorage, DestinationMaximumUtf8NameAndSnapshotSurviveCacheReplacement
   EXPECT_STREQ("New Name", current);
 }
 
+TEST(SensorStorage, SharedLoginsNeverEvictSavedReadOnlyClients) {
+  ClientACL acl;
+  for (int i = 1; i <= MAX_CLIENTS; ++i)
+    ASSERT_NE(nullptr, acl.putClient(identity(i), PERM_ACL_READ_ONLY));
+  EXPECT_EQ(nullptr, acl.putClient(identity(200), 0, true));
+  auto saved = acl.getClientByIdx(0);
+  saved->shared_login = true;
+  auto transient = acl.putClient(identity(200), 0, true);
+  ASSERT_NE(nullptr, transient);
+  EXPECT_TRUE(transient->shared_login);
+  EXPECT_EQ(MAX_CLIENTS, acl.getNumClients());
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

@@ -14,9 +14,11 @@ ClientInfo* SensorManagementPolicy::login(ClientACL& clients, const mesh::Identi
   client->last_activity = now;
   if (admin) {
     client->permissions = (client->permissions & ~PERM_ACL_ROLE_MASK) | PERM_ACL_ADMIN;
+    client->shared_login = false;
     client->permissions |= 0xC0;  // Standard low/high-priority alert permissions.
   } else if (password[0] || !known) {
     client->permissions = PERM_ACL_READ_ONLY;
+    client->shared_login = true;
   }
   memcpy(client->shared_secret, secret, PUB_KEY_SIZE);
   persist = admin;

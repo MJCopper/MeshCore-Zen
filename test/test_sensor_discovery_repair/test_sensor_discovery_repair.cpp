@@ -73,6 +73,17 @@ TEST(RepeaterFirstContact, ProductionHelperCreatesOnlyConfiguredRoleAndFreshRepl
   EXPECT_EQ(1000u,c->last_timestamp); // Login readiness does not repair a stale subsequent REQ.
 }
 
+TEST(RepeaterFirstContact, LoginAndRequestsHaveIndependentReplayClocksIn119) {
+  ClientInfo c{};
+  c.last_timestamp = 200;
+  c.last_req_timestamp = 100;
+  EXPECT_TRUE(isFreshRepeaterRequest(c, 101));
+  commitRepeaterRequest(c, 101, 300);
+  EXPECT_EQ(200u, c.last_timestamp);
+  EXPECT_FALSE(isFreshRepeaterRequest(c, 101));
+  EXPECT_TRUE(isFreshRepeaterRequest(c, 102));
+}
+
 class AdvertConversion : public ::testing::TestWithParam<std::tuple<int,int>> {};
 TEST_P(AdvertConversion, ExactOutwardAndReturnBytesForEveryRouteAndWidth) {
   int width=std::get<0>(GetParam()),hops=std::get<1>(GetParam()); mesh::Packet p{}; p.header=(PAYLOAD_TYPE_ADVERT<<PH_TYPE_SHIFT)|ROUTE_TYPE_FLOOD;

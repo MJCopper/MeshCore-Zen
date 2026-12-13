@@ -4,9 +4,9 @@
 
 ## Baseline
 
-The integration baseline is MeshCore v1.18.0, official release commit
-`81dbae592ffad40b4212bc0b37e82b38da08f4bc`. Use the official
-`companion-v1.18.0`, `repeater-v1.18.0` and `room-server-v1.18.0` tags;
+The integration baseline is MeshCore v1.19.0, official release commit
+`a2921870ce519bc05db29e1a8aa6d717ba19624c`. Use the official
+`companion-v1.19.0`, `repeater-v1.19.0` and `room-server-v1.19.0` tags;
 all three resolve to this commit. Do not infer the baseline from unrelated
 fork-local version tags.
 
@@ -521,3 +521,9 @@ Shared source tests live in `test_flood_text_doubler`; sensor-specific tests in
 suite includes mode 2 with variable-length Australia Narrow airtime and real
 Mesh encryption/decryption. See the [feature documentation](../multi_flood.md)
 and [validation](../../upgrades/validation/sensor-multi-flood.md).
+
+## MeshCore 1.19 upgrade validation
+
+The current release integration, retained features, regression results and
+hardware acceptance status are recorded in
+[Sensor 1.19 validation](../../upgrades/validation/sensor-1.19.md).
